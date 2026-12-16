@@ -123,6 +123,16 @@ class ApiTest(unittest.TestCase):
         self.assertNotIn("dv_session", good.cookies)
         self.assertEqual(good.call("GET", "/api/items")[0], 401)
 
+    def test_encryption_matches_the_aes_gcm_standard(self):
+        # NIST AES-256-GCM test case 14, so every system library must agree.
+        known = bytes(12) + bytes.fromhex("cea7403d4d606b6e074ec5d3baf39d18" "d0d1c8a799996bf0265b98b5d48ab919")
+        self.assertEqual(sec.unseal(bytes(32), known, b""), bytes(16))
+        for plain, aad in ((b"", b""), (b"x" * 1000, b"context")):
+            sealed = sec.seal(bytes(32), plain, aad)
+            self.assertEqual(sec.unseal(bytes(32), sealed, aad), plain)
+            with self.assertRaises(ValueError):
+                sec.unseal(bytes(32), sealed, aad + b"!")
+
     def test_sealing_and_totp_vectors(self):
         key = os.urandom(32)
         sealed = sec.seal(key, b"secret", b"a")
