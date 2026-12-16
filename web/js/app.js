@@ -1,6 +1,6 @@
 import * as C from './crypto.js';
 import { h, $, button, form, field, fail, toast, clearClipboard, badge, dateTime, card, meter, modal, confirmDialog } from './ui.js';
-import { icon, providerMark } from './icons.js';
+import { icon } from './icons.js';
 import { S, api, login, register, recover, unlock, loadItems } from './store.js';
 import { MODULES, moduleOf } from './schema.js';
 import { due, list } from './insights.js';
@@ -63,62 +63,12 @@ function frame(...children) {
     h('main', { class: 'auth' }, children)));
 }
 
-// Google only confirms an email address; the master password still opens the vault.
-async function googleButton() {
-  const { configured, redirectUri } = await api('GET', '/api/auth/google');
-  if (configured) return location.assign('/api/auth/google/start');
-  modal('Google sign-in needs a one-time setup', [
-    h('p', {}, 'Google has to know about your copy of DocVault first. You only do this once:'),
-    h('ol', {}, h('li', {}, 'Open console.cloud.google.com, create a project and set up its consent screen.'),
-      h('li', {}, 'Under Credentials, create an OAuth client of type “Web application”.'),
-      h('li', {}, 'Add this authorised redirect address:'), h('pre', {}, redirectUri),
-      h('li', {}, 'Download the client file and save it as google.json inside DocVault’s data folder.')),
-    h('small', {}, 'Then click the button again. No restart is needed.'),
-  ]);
-}
-function appleNotice() {
-  modal('Sign in with Apple is not available yet', [
-    h('p', {}, 'Apple only allows it for websites that are online at a public https address, with a paid Apple developer account. DocVault currently runs on your computer.'),
-    h('p', {}, 'Use Google or your email for now.'),
-  ]);
-}
 function guestOption() {
   return h('button', { type: 'button', class: 'social guest', onclick: async () => { try { await startGuest(); await enter(); toast('Guest vault ready. It is temporary.'); } catch (e) { fail(e); } } },
     icon('user', 18), h('span', {}, 'Continue as guest'));
 }
-function socialOptions() {
-  const option = (name, label, run) => h('button', { type: 'button', class: 'social ' + name, onclick: () => Promise.resolve(run()).catch(fail) },
-    providerMark(name), h('span', {}, label));
-  return h('div', {}, guestOption(), option('google', 'Continue with Google', googleButton), option('apple', 'Continue with Apple', appleNotice),
-    h('div', { class: 'or' }, h('span', {}, 'or use your email')));
-}
-// Shown after Google sends the browser back with a confirmed email address.
-async function googleScreen() {
-  const { email: address, exists } = await api('GET', '/api/auth/google/identity');
-  const codeInput = h('input', { name: 'code', autocomplete: 'one-time-code' });
-  const codeField = field('Authenticator or recovery code', codeInput);
-  codeField.hidden = true;
-  const unlockForm = () => form([password('password', 'Master password', { autocomplete: 'current-password', autofocus: true }), codeField], 'Unlock vault', async (v) => {
-    try { await login(address, v.password, v.code); }
-    catch (e) {
-      if (e.mfaRequired) { codeField.hidden = false; codeInput.focus(); }
-      throw e;
-    }
-    await enter();
-  });
-  const createForm = () => form([newPasswordFields('Master password (at least 12 characters)'),
-    h('p', { class: 'notice' }, 'Google cannot see or reset this password, and neither can we. You will get a one-time recovery key next.')],
-  'Create encrypted vault', async (v) => {
-    if (v.password !== v.repeat) throw new Error('The passwords do not match');
-    if (C.strength(v.password).score < 3) throw new Error('Choose a stronger master password, for example a passphrase of 5 or more words');
-    const key = await register(address, v.password);
-    await enter();
-    showRecoveryKey(key);
-  });
-  frame(h('h1', {}, exists ? 'One more step' : 'Create your vault'),
-    h('p', { class: 'muted' }, `Google confirmed ${address}. ${exists ? 'Enter your master password to decrypt your vault.' : 'Now choose a master password to encrypt your vault.'}`),
-    exists ? unlockForm() : createForm(),
-    h('button', { type: 'button', class: 'link', onclick: () => authScreen() }, 'Use a different account'));
+function guestSection() {
+  return h('div', {}, guestOption(), h('div', { class: 'or' }, h('span', {}, 'or use your email')));
 }
 
 function authScreen(mode = 'login') {
@@ -156,7 +106,7 @@ function authScreen(mode = 'login') {
   const titles = { login: 'Welcome back', register: 'Create your vault', recover: 'Recover access' };
   frame(h('h1', {}, titles[mode]), h('p', { class: 'muted' }, 'DocVault · development build'),
     h('div', { class: 'tabs' }, tab('login', 'Sign in'), tab('register', 'Create vault'), tab('recover', 'Recover')),
-    mode === 'recover' ? null : socialOptions(),
+    mode === 'recover' ? null : guestSection(),
     forms[mode](),
     h('button', { type: 'button', class: 'link', onclick: toggleTheme }, 'Switch light / dark'));
 }
@@ -366,12 +316,6 @@ if (!window.isSecureContext || !crypto.subtle) {
   root.replaceChildren(h('main', { class: 'auth' }, h('p', { class: 'error' }, 'DocVault needs HTTPS (or localhost) to encrypt safely.')));
 } else if (location.pathname.startsWith('/share/')) {
   recipientPage(root);
-} else if (location.hash.startsWith('#google=')) {
-  const confirmed = location.hash === '#google=ok';
-  history.replaceState(null, '', '/');
-  const giveUp = (message) => { authScreen(); fail(new Error(message)); };
-  if (confirmed) googleScreen().catch((e) => giveUp(e.message));
-  else giveUp('Google sign-in did not complete. You can still sign in with your email.');
 } else {
   api('GET', '/api/me').then((me) => { S.me = me; lockScreen(); }).catch(() => authScreen());
 }
