@@ -32,11 +32,6 @@ class HttpError(Exception):
 ROUTES = []
 
 
-class Redirect:
-    def __init__(self, url):
-        self.url = url
-
-
 def route(method, pattern, public=False, reauth=False):
     def register(fn):
         ROUTES.append((method, re.compile("^" + pattern + "$"), fn, public, reauth))
@@ -90,8 +85,6 @@ class App:
         self.data_dir = data_dir
         self.db = Database(data_dir)
         self.key = sec.load_server_key(data_dir)
-        self.google_pending = {}  # sign-ins waiting for Google to send the browser back
-        self.google_exchange = None  # set once dv.google is loaded
 
     # ---------- helpers ----------
     def event(self, req, user_id, kind, detail, severity="info"):
@@ -794,7 +787,3 @@ def emergency_read(app, req, grant_id):
 @route("GET", "/api/emergency/" + ID + "/files/" + ID)
 def emergency_file(app, req, grant_id, file_id):
     return app.read_file(released(app, req, grant_id)["owner_id"], file_id)
-
-
-
-from dv import google  # noqa: E402  (registers its routes; imports from this module)
