@@ -6,12 +6,10 @@ import re
 import ssl
 import sys
 import threading
-import urllib.parse
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from dv import google
-from dv.api import App, HttpError, Redirect, Request
+from dv.api import App, HttpError, Request
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(ROOT, "web")
@@ -36,7 +34,6 @@ def static_files():
 
 def make_server(port, data_dir, host="127.0.0.1", tls=None, quiet=False):
     app, lock, files = App(data_dir), threading.Lock(), static_files()
-    app.google_exchange = google.exchange
     extra_hosts = [h for h in os.environ.get("DOCVAULT_HOSTS", "").split(",") if h]
 
     class Handler(BaseHTTPRequestHandler):
@@ -46,7 +43,7 @@ def make_server(port, data_dir, host="127.0.0.1", tls=None, quiet=False):
         def log_message(self, *args):
             pass  # default logging would record full URLs
 
-        def send(self, status, body, content_type, cookies=(), location=None):
+        def send(self, status, body, content_type, cookies=()):
             self.send_response(status)
             headers = {"Content-Type": content_type, "Content-Length": str(len(body)),
                        "Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff",
@@ -55,14 +52,11 @@ def make_server(port, data_dir, host="127.0.0.1", tls=None, quiet=False):
                        "Permissions-Policy": "camera=(), microphone=(), geolocation=()"}
             if tls:
                 headers["Strict-Transport-Security"] = "max-age=31536000"
-            if location:
-                headers["Location"] = location
             for key, value in headers.items():
                 self.send_header(key, value)
-            for name, value, age, *same_site in cookies:
-                self.send_header("Set-Cookie", "%s=%s; Path=/; HttpOnly; SameSite=%s; Max-Age=%d%s"
-                                 % (name, value, same_site[0] if same_site else "Strict", age,
-                                    "; Secure" if tls else ""))
+            for name, value, age in cookies:
+                self.send_header("Set-Cookie", "%s=%s; Path=/; HttpOnly; SameSite=Strict; Max-Age=%d%s"
+                                 % (name, value, age, "; Secure" if tls else ""))
             self.end_headers()
             if self.command != "HEAD":
                 self.wfile.write(body)
@@ -71,9 +65,7 @@ def make_server(port, data_dir, host="127.0.0.1", tls=None, quiet=False):
                 print(self.command, safe, status, flush=True)
 
         def reply(self, status, data, cookies=()):
-            if isinstance(data, Redirect):
-                self.send(302, b"", "text/plain", cookies, data.url)
-            elif isinstance(data, bytes):
+            if isinstance(data, bytes):
                 self.send(status, data, "application/octet-stream", cookies)
             else:
                 self.send(status, json.dumps(data).encode(), "application/json", cookies)
@@ -109,8 +101,6 @@ def make_server(port, data_dir, host="127.0.0.1", tls=None, quiet=False):
                 req = Request(self.command, path, self.rfile.read(length),
                               {k: v.value for k, v in jar.items()}, self.client_address[0],
                               self.headers.get("User-Agent", ""))
-                req.query = dict(urllib.parse.parse_qsl(self.path.partition("?")[2]))
-                req.base = "%s://%s" % ("https" if tls else "http", self.headers.get("Host"))
                 with lock:
                     result = app.dispatch(req)
                 self.reply(200, result, req.set_cookies)

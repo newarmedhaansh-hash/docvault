@@ -32,25 +32,12 @@ python3 -m unittest discover -s tests
 
 `tests/fixtures.json` holds throwaway credentials for testing only.
 
-## Google sign-in setup
-
-1. In [Google Cloud Console](https://console.cloud.google.com), create a project and set up its OAuth consent screen.
-2. Under **Credentials**, create an **OAuth client ID** of type **Web application**.
-3. Add the authorised redirect URI `http://localhost:8321/api/auth/google/callback`.
-4. Download the client file and save it as `data/google.json`. It contains a secret: do not share it.
-
-Open DocVault at `localhost`, not `127.0.0.1`, so the address matches. No restart is needed.
-
-**Sign in with Apple is not built.** Apple needs a paid developer account and a public HTTPS website;
-it does not accept `localhost`.
-
 ## Status against the specification
 
 ### Working
 - Backup reminder on Overview when there is no backup, or it is over 30 days old
 - Guest mode: a temporary encrypted vault with no sign-up; deleted after 24 hours or when you leave
 - Touch ID unlock for a locked vault (needs a browser and device that support passkeys with the PRF extension)
-- Continue with Google (after the setup below): confirms your email; the master password still opens the vault
 - Vault key replacement: re-encrypts records, history and labels in one all-or-nothing step
 - Dark stacked-card design with a light option, on desktop and phone
 - Records listed beside their details on wide screens; bottom tab bar on phones

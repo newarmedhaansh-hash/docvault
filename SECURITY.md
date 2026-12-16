@@ -27,10 +27,6 @@ device's Touch ID or login password in that browser can reopen a locked, still s
 on sign out, panic lock and password change, and stops working when the vault key is replaced. Removing it
 does not delete the passkey from your device's password settings.
 
-## Google sign-in
-It only confirms an email address. It creates no session and unlocks nothing, so losing control of your
-Google account does not expose your vault. Google learns that, and when, you signed in to this app.
-
 ## Limits you should know
 - **A malicious or compromised server can serve altered JavaScript** and capture your master password.
   This applies to web-delivered encryption in general.
