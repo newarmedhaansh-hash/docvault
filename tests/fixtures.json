@@ -1,0 +1,5 @@
+{
+  "note": "Throwaway accounts for local testing only. Never use these values for a real vault.",
+  "owner": {"email": "owner@example.test", "masterPassword": "maple-orbit-lantern-quartz-91-river"},
+  "contact": {"email": "contact@example.test", "masterPassword": "copper-meadow-signal-harbor-47-kite"}
+}
