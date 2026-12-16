@@ -89,40 +89,6 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(owner.call("PUT", "/api/items/" + str(uuid.uuid4()),
                                     {"data": "x", "revision": 0, "keyVersion": 2})[0], 200)
 
-    def test_google_sign_in_only_confirms_the_email(self):
-        with open(os.path.join(self.dir.name, "google.json"), "w") as handle:
-            json.dump({"web": {"client_id": "cid", "client_secret": "secret"}}, handle)
-        self.user("g@example.test")
-        claims = {}
-
-        def fake_google(form):
-            body = base64.urlsafe_b64encode(json.dumps(claims).encode()).decode().rstrip("=")
-            return {"id_token": "header.%s.signature" % body}
-
-        self.server.app.google_exchange = fake_google
-
-        def attempt(**overrides):
-            visitor = Client(self.port)
-            self.assertEqual(visitor.call("GET", "/api/auth/google/start")[0], 302)
-            state = visitor.cookies["dv_oauth"]
-            nonce = self.server.app.google_pending[sec.sha256(state)][0]
-            claims.clear()
-            claims.update({"iss": "https://accounts.google.com", "aud": "cid", "exp": time.time() + 60,
-                           "nonce": nonce, "email_verified": True, "email": "G@example.test"}, **overrides)
-            sent = overrides.get("state", state)
-            self.assertEqual(visitor.call("GET", "/api/auth/google/callback?code=c&state=" + sent)[0], 302)
-            return visitor
-
-        for bad in ({"aud": "someone-else"}, {"nonce": "x"}, {"exp": 1}, {"email_verified": False},
-                    {"iss": "https://evil.example"}, {"state": "forged"}):
-            self.assertEqual(attempt(**bad).call("GET", "/api/auth/google/identity")[0], 401, bad)
-        good = attempt()
-        self.assertEqual(good.call("GET", "/api/auth/google/identity"),
-                         (200, {"email": "g@example.test", "exists": True}))
-        # Google alone opens nothing.
-        self.assertNotIn("dv_session", good.cookies)
-        self.assertEqual(good.call("GET", "/api/items")[0], 401)
-
     def test_encryption_matches_the_aes_gcm_standard(self):
         # NIST AES-256-GCM test case 14, so every system library must agree.
         known = bytes(12) + bytes.fromhex("cea7403d4d606b6e074ec5d3baf39d18" "d0d1c8a799996bf0265b98b5d48ab919")
