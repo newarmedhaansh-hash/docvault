@@ -9,7 +9,7 @@ Items and files are encrypted in the browser; the server stores ciphertext.
 
 ## Run
 
-Needs macOS with `python3` (tested with 3.9) and a current browser. No packages to install.
+Needs macOS or Linux (with OpenSSL), `python3` 3.9 or newer and a current browser. No packages to install.
 
 ```bash
 python3 server.py
