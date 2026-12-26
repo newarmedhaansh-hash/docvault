@@ -44,8 +44,7 @@ class Request:
         self.method, self.path, self.raw, self.cookies = method, path, body, cookies
         self.ip, self.agent = ip, agent[:300]
         self.user = self.session = None
-        self.set_cookies = []  # (name, value, max_age[, same_site])
-        self.query, self.base = {}, ""
+        self.set_cookies = []  # (name, value, max_age)
 
     def json(self):
         try:
