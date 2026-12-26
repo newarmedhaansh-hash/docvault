@@ -1,5 +1,6 @@
 import base64
 import http.client
+import io
 import json
 import os
 import sys
@@ -12,6 +13,7 @@ import uuid
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from dv import security as sec  # noqa: E402
 from server import make_server  # noqa: E402
+from dv.web import Site  # noqa: E402
 
 
 class Client:
@@ -88,6 +90,21 @@ class ApiTest(unittest.TestCase):
         self.assertEqual((status, reply["keyChanged"]), (409, True))
         self.assertEqual(owner.call("PUT", "/api/items/" + str(uuid.uuid4()),
                                     {"data": "x", "revision": 0, "keyVersion": 2})[0], 200)
+
+    def test_hosted_entry_point_serves_over_https_only_for_its_own_name(self):
+        site = Site(self.dir.name, https=True, hosts=["demo.example.test"])
+
+        def ask(method, path, **headers):
+            return site.handle(method, path, headers, io.BytesIO(b"{}"), "203.0.113.5")
+
+        status, headers, body = ask("GET", "/", Host="demo.example.test")
+        self.assertEqual(status, 200)
+        self.assertIn(b"DocVault", body)
+        self.assertIn("Strict-Transport-Security", dict(headers))
+        self.assertEqual(ask("GET", "/", Host="evil.example.test")[0], 421)
+        blocked = ask("POST", "/api/auth/prelogin", Host="demo.example.test",
+                      **{"X-DocVault": "1", "Origin": "http://demo.example.test"})
+        self.assertEqual(blocked[0], 403)
 
     def test_encryption_matches_the_aes_gcm_standard(self):
         # NIST AES-256-GCM test case 14, so every system library must agree.
