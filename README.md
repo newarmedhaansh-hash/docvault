@@ -32,6 +32,27 @@ python3 -m unittest discover -s tests
 
 `tests/fixtures.json` holds throwaway credentials for testing only.
 
+## Putting it online (demo)
+
+These steps use a free [PythonAnywhere](https://www.pythonanywhere.com) account. It has not been independently
+security reviewed: do not store real passwords or documents in an online copy.
+
+1. Create the account. Your address will be `https://USERNAME.pythonanywhere.com`.
+2. Open a **Bash console** and run `git clone https://github.com/newarmedhaansh-hash/docvault.git`
+3. On the **Web** tab, add a new web app, choose **Manual configuration** and the newest Python.
+4. Open the **WSGI configuration file** linked there, replace everything in it with the lines below
+   (put your username in twice), and save:
+
+       import os, sys
+       sys.path.insert(0, "/home/USERNAME/docvault")
+       os.environ["DOCVAULT_HOSTS"] = "USERNAME.pythonanywhere.com"
+       from wsgi import application
+
+5. On the **Web** tab, turn on **Force HTTPS** and press **Reload**.
+
+Free web apps expire unless you renew them from the **Web** tab. Anyone with the address can create a vault,
+and they all share the account's disk space. To update later: `git -C docvault pull`, then **Reload**.
+
 ## Status against the specification
 
 ### Working
