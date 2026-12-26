@@ -105,6 +105,8 @@ function authScreen(mode = 'login') {
   };
   const titles = { login: 'Welcome back', register: 'Create your vault', recover: 'Recover access' };
   frame(h('h1', {}, titles[mode]), h('p', { class: 'muted' }, 'DocVault · development build'),
+    ['localhost', '127.0.0.1'].includes(location.hostname) ? null
+      : h('p', { class: 'notice' }, 'Demo only. It has not been independently security reviewed, so do not store real passwords or documents here.'),
     h('div', { class: 'tabs' }, tab('login', 'Sign in'), tab('register', 'Create vault'), tab('recover', 'Recover')),
     mode === 'recover' ? null : guestSection(),
     forms[mode](),
